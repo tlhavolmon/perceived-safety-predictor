@@ -161,12 +161,22 @@ if predict_clicked:
     if col in input_df.columns:
       input_df[col] = input_df[col].map({'No': 0, 'Yes': 1})
 
-  # Ensure exact column order and names match the fitted pipeline
-  if hasattr(pipeline, 'feature_names_in_'):
-    input_df = input_df.reindex(columns=pipeline.feature_names_in_)
+  # Align columns with the preprocessor's fitted feature names if available
+  prep_step = pipeline.named_steps.get('prep')
+  if prep_step is not None and hasattr(prep_step, 'feature_names_in_'):
+    input_df = input_df.reindex(columns=prep_step.feature_names_in_)
 
-  pred_idx = int(pipeline.predict(input_df)[0])
-  probs = pipeline.predict_proba(input_df)[0]
+  # Ensure numeric columns have numeric dtypes for SimpleImputer(strategy='median')
+  for col in ['age', 'TOTNOPHH'] + BINARY_NUMERIC_COLS:
+    if col in input_df.columns:
+      input_df[col] = pd.to_numeric(input_df[col], errors='coerce')
+
+  try:
+    pred_idx = int(pipeline.predict(input_df)[0])
+    probs = pipeline.predict_proba(input_df)[0]
+  except Exception as e:
+    st.error(f'Prediction failed: {e}')
+    st.stop()
 
   predicted_label = (
       target_labels[pred_idx] if pred_idx < len(target_labels) else str(pred_idx)
