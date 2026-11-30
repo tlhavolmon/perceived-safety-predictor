@@ -18,10 +18,14 @@ st.set_page_config(
 MODEL_PATH = 'rus_rf_model.joblib'
 
 # Define selectable options for categorical/binary/indicator variables
-# Update option values if your SPSS file uses numeric codes (e.g., [0, 1]) vs labels
 CHOICE_FIELDS = {
     'K_MOTORIS': ['No', 'Yes'],
-    'Q21topiccrime': ['Property Crime', 'Violent Crime', 'Drugs / Substance Abuse', 'Other'],
+    'Q21topiccrime': [
+        'Property Crime',
+        'Violent Crime',
+        'Drugs / Substance Abuse',
+        'Other',
+    ],
     'Q321Home': ['No', 'Yes'],
     'Q323Weapons': ['No', 'Yes'],
     'Q324PrivSecur': ['No', 'Yes'],
@@ -40,6 +44,11 @@ CHOICE_FIELDS = {
     'VehiclePhysicalProtection': ['No', 'Yes'],
 }
 
+# Columns encoded as 0/1 numeric indicators in the SPSS training data
+BINARY_NUMERIC_COLS = [
+    col for col, opts in CHOICE_FIELDS.items() if opts == ['No', 'Yes']
+]
+
 FRIENDLY_LABELS = {
     'age': 'Age (years)',
     'TOTNOPHH': 'Total number of people in household',
@@ -54,11 +63,15 @@ FRIENDLY_LABELS = {
     'Black_African': 'Black African',
     'Coloured': 'Coloured',
     'White': 'White',
-    'PropertyCimes_People_from_this_area': 'Property crimes committed by people from this area',
+    'PropertyCimes_People_from_this_area': (
+        'Property crimes committed by people from this area'
+    ),
     'PropertyCimes_People_from_other_areas_in_South_Africa': (
         'Property crimes committed by people from other areas in South Africa'
     ),
-    'ViolentCrimes_People_from_this_area': 'Violent crimes committed by people from this area',
+    'ViolentCrimes_People_from_this_area': (
+        'Violent crimes committed by people from this area'
+    ),
     'ViolentCimes_People_from_other_areas_in_South_Africa': (
         'Violent crimes committed by people from other areas in South Africa'
     ),
@@ -100,7 +113,8 @@ def load_model_bundle(path):
 
 if not os.path.exists(MODEL_PATH):
   st.error(
-      f"Model file '{MODEL_PATH}' was not found. Run `train_model.py` first to generate it."
+      f"Model file '{MODEL_PATH}' was not found. Run `train_model.py` first to"
+      ' generate it.'
   )
   st.stop()
 
@@ -110,7 +124,8 @@ target_labels = bundle['target_labels']
 
 st.title('🛡️ Perceived Feeling of Safety Predictor')
 st.write(
-    'Select your responses across the questions below to predict perceived feeling of safety.'
+    'Select your responses across the questions below to predict perceived'
+    ' feeling of safety.'
 )
 
 with st.form('user_response_form'):
@@ -134,10 +149,22 @@ with st.form('user_response_form'):
         options = CHOICE_FIELDS.get(feat, ['No', 'Yes'])
         user_responses[feat] = st.selectbox(label, options=options, index=0)
 
-  predict_clicked = st.form_submit_button('Predict Feeling of Safety', type='primary')
+  predict_clicked = st.form_submit_button(
+      'Predict Feeling of Safety', type='primary'
+  )
 
 if predict_clicked:
   input_df = pd.DataFrame([user_responses])
+
+  # Convert 'No'/'Yes' UI selections to 0/1 numeric values expected by the model
+  for col in BINARY_NUMERIC_COLS:
+    if col in input_df.columns:
+      input_df[col] = input_df[col].map({'No': 0, 'Yes': 1})
+
+  # Ensure exact column order and names match the fitted pipeline
+  if hasattr(pipeline, 'feature_names_in_'):
+    input_df = input_df.reindex(columns=pipeline.feature_names_in_)
+
   pred_idx = int(pipeline.predict(input_df)[0])
   probs = pipeline.predict_proba(input_df)[0]
 
