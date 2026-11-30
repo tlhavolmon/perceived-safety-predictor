@@ -17,8 +17,6 @@ st.set_page_config(
 
 MODEL_PATH = 'rus_rf_model.joblib'
 
-# Map human-readable labels to SPSS numeric codes for Q21topiccrime
-# (Adjust codes 1, 2, 3, 4 if your SPSS value labels use different numbers)
 Q21_CODE_MAP = {
     'Property Crime': 1,
     'Violent Crime': 2,
@@ -115,25 +113,29 @@ def load_model_bundle(path):
 
 if not os.path.exists(MODEL_PATH):
   st.error(
-      f"Model file '{MODEL_PATH}' was not found. Run `train_model.py` first to"
-      ' generate it.'
+      f"Model file '{MODEL_PATH}' was not found. Upload `rus_rf_model.joblib` to"
+      ' the repository.'
   )
   st.stop()
 
-bundle = load_model_bundle(MODEL_PATH)
+try:
+  bundle = load_model_bundle(MODEL_PATH)
+except Exception as e:
+  st.error(
+      'Could not load `rus_rf_model.joblib`. Make sure the binary `.joblib` '
+      f'file was uploaded properly. Details: {e}'
+  )
+  st.stop()
+
 pipeline = bundle['pipeline']
 target_labels = bundle['target_labels']
 
-# Inspect the trained ColumnTransformer to see which columns were fitted as numeric vs categorical
 trained_num_cols = []
-trained_cat_cols = []
 prep_step = pipeline.named_steps.get('prep')
 if prep_step is not None and hasattr(prep_step, 'transformers_'):
   for name, _, cols in prep_step.transformers_:
     if name == 'num':
       trained_num_cols = list(cols)
-    elif name == 'cat':
-      trained_cat_cols = list(cols)
 
 st.title('🛡️ Perceived Feeling of Safety Predictor')
 st.write(
@@ -169,20 +171,16 @@ with st.form('user_response_form'):
 if predict_clicked:
   input_df = pd.DataFrame([user_responses])
 
-  # Convert 'No'/'Yes' UI selections to 0/1 numeric values
   for col in BINARY_NUMERIC_COLS:
     if col in input_df.columns:
       input_df[col] = input_df[col].map({'No': 0, 'Yes': 1})
 
-  # Convert Q21topiccrime label to numeric code if the model trained on it as numeric
   if 'Q21topiccrime' in trained_num_cols:
     input_df['Q21topiccrime'] = input_df['Q21topiccrime'].map(Q21_CODE_MAP)
 
-  # Align column order with the fitted preprocessor
   if prep_step is not None and hasattr(prep_step, 'feature_names_in_'):
     input_df = input_df.reindex(columns=prep_step.feature_names_in_)
 
-  # Enforce numeric dtype on all columns the model expects as numeric
   for col in trained_num_cols:
     if col in input_df.columns:
       input_df[col] = pd.to_numeric(input_df[col], errors='coerce')
