@@ -49,7 +49,7 @@ BINARY_NUMERIC_COLS = [
     col for col, opts in CHOICE_FIELDS.items() if opts == ['No', 'Yes']
 ]
 
-# Numeric SPSS codes for Q21topiccrime (verify against train_model.py / SPSS value labels)
+# Numeric SPSS codes for Q21topiccrime
 Q21_CODE_MAP = {
     'Property Crime': 1,
     'Violent Crime': 2,
